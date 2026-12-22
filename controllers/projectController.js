@@ -1,5 +1,8 @@
 const Project = require('../models/Project');
 const Task = require('../models/Task');
+const pick = require('../utils/pick');
+
+const EDITABLE_FIELDS = ['title', 'description', 'status'];
 
 /**
  * @desc    Create new project
@@ -8,8 +11,10 @@ const Task = require('../models/Task');
  */
 exports.createProject = async (req, res, next) => {
   try {
-    req.body.createdBy = req.user.id;
-    const project = await Project.create(req.body);
+    const project = await Project.create({
+      ...pick(req.body, EDITABLE_FIELDS),
+      createdBy: req.user.id,
+    });
 
     res.status(201).json({
       success: true,
@@ -127,7 +132,7 @@ exports.updateProject = async (req, res, next) => {
       });
     }
 
-    project = await Project.findByIdAndUpdate(req.params.id, req.body, {
+    project = await Project.findByIdAndUpdate(req.params.id, pick(req.body, EDITABLE_FIELDS), {
       new: true,
       runValidators: true,
     }).populate('createdBy', 'name email');

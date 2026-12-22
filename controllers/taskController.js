@@ -1,5 +1,25 @@
 const Task = require('../models/Task');
 const Project = require('../models/Project');
+const pick = require('../utils/pick');
+
+const EDITABLE_FIELDS = [
+  'title',
+  'description',
+  'projectId',
+  'assignedTo',
+  'status',
+  'priority',
+  'dueDate',
+];
+
+/**
+ * Admins manage every task. Moderators only manage tasks in their own projects.
+ */
+const canManageTask = async (user, task) => {
+  if (user.role === 'admin') return true;
+  if (user.role !== 'moderator') return false;
+  return Boolean(await Project.exists({ _id: task.projectId, createdBy: user.id }));
+};
 
 /**
  * @desc    Create new task
@@ -25,7 +45,7 @@ exports.createTask = async (req, res, next) => {
       });
     }
 
-    const task = await Task.create(req.body);
+    const task = await Task.create(pick(req.body, EDITABLE_FIELDS));
 
     const populatedTask = await Task.findById(task._id)
       .populate('assignedTo', 'name email')
@@ -70,7 +90,9 @@ exports.getTasks = async (req, res, next) => {
     } else if (req.user.role === 'moderator') {
       // Moderators can see tasks from their projects
       const projects = await Project.find({ createdBy: req.user.id }).distinct('_id');
-      query.projectId = { $in: projects };
+      query.projectId = req.query.projectId
+        ? { $in: projects.filter((id) => id.toString() === req.query.projectId) }
+        : { $in: projects };
     }
     // Admins can see all tasks
 
@@ -176,17 +198,17 @@ exports.updateTask = async (req, res, next) => {
 
     // Check authorization
     const isAssignedUser = task.assignedTo.toString() === req.user.id;
-    const isModeratorOrAdmin = ['moderator', 'admin'].includes(req.user.role);
+    const canManage = await canManageTask(req.user, task);
 
-    if (!isModeratorOrAdmin && !isAssignedUser) {
+    if (!canManage && !isAssignedUser) {
       return res.status(403).json({
         success: false,
         error: 'Not authorized to update this task',
       });
     }
 
-    // Users can only update status
-    if (req.user.role === 'user' && isAssignedUser) {
+    // Someone who is only the assignee can change the status and nothing else
+    if (!canManage) {
       if (Object.keys(req.body).length > 1 || !req.body.status) {
         return res.status(403).json({
           success: false,
@@ -212,7 +234,7 @@ exports.updateTask = async (req, res, next) => {
       }
     }
 
-    task = await Task.findByIdAndUpdate(req.params.id, req.body, {
+    task = await Task.findByIdAndUpdate(req.params.id, pick(req.body, EDITABLE_FIELDS), {
       new: true,
       runValidators: true,
     })
@@ -345,9 +367,9 @@ exports.updateTaskStatus = async (req, res, next) => {
 
     // Check authorization
     const isAssignedUser = task.assignedTo.toString() === req.user.id;
-    const isModeratorOrAdmin = ['moderator', 'admin'].includes(req.user.role);
+    const canManage = await canManageTask(req.user, task);
 
-    if (!isModeratorOrAdmin && !isAssignedUser) {
+    if (!canManage && !isAssignedUser) {
       return res.status(403).json({
         success: false,
         error: 'Not authorized to update this task status',
