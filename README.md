@@ -1,180 +1,82 @@
-# Project Management API - Backend
+# Task Server
 
-A role-based project management system with task CRUD operations, ticket resolution, and analytics dashboard.
+[![Tests](https://github.com/iamasadabbas/task-server/actions/workflows/test.yml/badge.svg)](https://github.com/iamasadabbas/task-server/actions/workflows/test.yml)
 
-## Features
+REST API for running projects with three roles: admins, moderators who own projects, and users who work on tasks. When a user finishes a task they file a resolution ticket, and a moderator verifies or rejects it.
 
-- **Authentication & Authorization**: JWT-based authentication with role-based access control (Admin, Moderator, User)
-- **User Management**: Complete user CRUD operations
-- **Project Management**: Create, read, update, and delete projects
-- **Task Management**: Full CRUD operations for tasks with assignment and status tracking
-- **Ticket Resolution**: Users can resolve tasks with notes, moderators can verify/reject
-- **Analytics Dashboard**: Comprehensive analytics for projects, users, and tickets
+Built with Node.js, Express 5, MongoDB (Mongoose) and JWT. The React frontend is in [iamasadabbas/client](https://github.com/iamasadabbas/client).
 
-## Tech Stack
+## Who can do what
 
-- **Runtime**: Node.js
-- **Framework**: Express.js
-- **Database**: MongoDB with Mongoose
-- **Authentication**: JWT (JSON Web Tokens)
-- **Security**: Helmet, CORS, Rate Limiting
-- **Validation**: Express Validator
+| | Admin | Moderator | User |
+|---|---|---|---|
+| Projects | All | Create, and manage their own | See projects they have tasks in |
+| Tasks | All | Manage tasks in their own projects | See their own, change status |
+| Tickets | View, verify, reject | View, verify, reject | File and see their own |
+| Accounts | View, edit, change roles, delete | See names and emails of users | View and edit their own |
 
-## Installation
+## Access control: what was wrong and how it was fixed
 
-1. Clone the repository
-2. Navigate to the server directory:
-   ```bash
-   cd server
-   ```
+A review of the first version of this API found that roles were checked on the way in, but request bodies were trusted. Each fix has a test in [`test/access-control.test.js`](test/access-control.test.js).
 
-3. Install dependencies:
-   ```bash
-   npm install
-   ```
+| Problem | Fix |
+|---|---|
+| Anyone could sign up with `"role": "admin"` | Sign-up always creates a normal user |
+| Users could promote themselves by updating their profile | Updates copy an allowlist of fields; only admins can change a role |
+| A profile update could store a plain-text password | Passwords are not accepted by update routes |
+| Moderators could edit tasks in other moderators' projects | Project ownership is checked before every task change |
+| Any signed-in user could read any account | Users can only read their own |
 
-4. Create a `.env` file in the server directory (copy from `.env.example`):
-   ```env
-   PORT=5000
-   NODE_ENV=development
-   MONGODB_URI=mongodb://localhost:27017/project-management
-   JWT_SECRET=your-super-secret-jwt-key-change-this-in-production
-   JWT_EXPIRE=7d
-   CORS_ORIGIN=http://localhost:3000
-   ```
+## Run it locally
 
-5. Make sure MongoDB is running on your system
-
-6. Start the development server:
-   ```bash
-   npm run dev
-   ```
-
-   Or start the production server:
-   ```bash
-   npm start
-   ```
-
-## API Endpoints
-
-### Authentication
-- `POST /api/auth/register` - Register a new user
-- `POST /api/auth/login` - Login user
-- `GET /api/auth/me` - Get current user (Protected)
-
-### Users
-- `GET /api/users` - Get all users (Admin only)
-- `GET /api/users/:id` - Get user by ID
-- `PUT /api/users/:id` - Update user
-- `DELETE /api/users/:id` - Delete user (Admin only)
-- `GET /api/users/profile` - Get current user profile
-- `PUT /api/users/profile` - Update current user profile
-
-### Projects
-- `POST /api/projects` - Create project (Moderator/Admin)
-- `GET /api/projects` - Get all projects
-- `GET /api/projects/:id` - Get project by ID
-- `PUT /api/projects/:id` - Update project (Moderator/Admin)
-- `DELETE /api/projects/:id` - Delete project (Moderator/Admin)
-- `GET /api/projects/:id/tasks` - Get all tasks for a project
-
-### Tasks
-- `POST /api/tasks` - Create task (Moderator/Admin)
-- `GET /api/tasks` - Get all tasks (with pagination and filters)
-- `GET /api/tasks/:id` - Get task by ID
-- `PUT /api/tasks/:id` - Update task
-- `DELETE /api/tasks/:id` - Delete task (Moderator/Admin)
-- `PATCH /api/tasks/:id/assign` - Assign task to user (Moderator/Admin)
-- `PATCH /api/tasks/:id/status` - Update task status
-
-### Tickets
-- `POST /api/tickets` - Create ticket (resolve task)
-- `GET /api/tickets` - Get all tickets
-- `GET /api/tickets/:id` - Get ticket by ID
-- `PATCH /api/tickets/:id/verify` - Verify ticket (Moderator/Admin)
-- `PATCH /api/tickets/:id/reject` - Reject ticket (Moderator/Admin)
-- `GET /api/tickets/user/:userId` - Get tickets by user
-- `GET /api/tickets/task/:taskId` - Get tickets for a task
-
-### Analytics
-- `GET /api/analytics/overview` - Get system-wide analytics (Admin)
-- `GET /api/analytics/projects/:id` - Get project-specific analytics
-- `GET /api/analytics/users/:id` - Get user performance analytics
-- `GET /api/analytics/moderator/:id` - Get moderator performance (Admin)
-- `GET /api/analytics/tickets` - Get ticket resolution statistics
-
-## Roles & Permissions
-
-### Admin
-- Full system access
-- Manage all users
-- View system-wide analytics
-- Manage all projects and tasks
-
-### Moderator (Project Manager)
-- Create and manage their own projects
-- Assign tasks to users
-- Track project progress
-- View project analytics
-- Verify/reject tickets
-
-### User
-- View assigned tasks
-- Update task status
-- Resolve tasks (create tickets)
-
-## Project Structure
-
-```
-server/
-├── config/          # Configuration files (database, etc.)
-├── controllers/     # Route controllers
-├── middleware/      # Custom middleware (auth, validation, etc.)
-├── models/          # Mongoose models
-├── routes/          # API routes
-├── utils/           # Utility functions
-├── index.js         # Server entry point
-└── package.json     # Dependencies
-```
-
-## Security Features
-
-- JWT-based authentication
-- Password hashing with bcrypt
-- Role-based access control
-- Rate limiting on API endpoints
-- Helmet for security headers
-- CORS configuration
-- Input validation and sanitization
-
-## Environment Variables
-
-- `PORT` - Server port (default: 5000)
-- `NODE_ENV` - Environment (development/production)
-- `MONGODB_URI` - MongoDB connection string
-- `JWT_SECRET` - Secret key for JWT tokens
-- `JWT_EXPIRE` - JWT token expiration time
-- `CORS_ORIGIN` - Allowed CORS origin
-
-## Development
-
-The server uses `nodemon` for automatic restart during development. Run:
+You need Node.js 20.19 or later and a MongoDB server.
 
 ```bash
-npm run dev
+git clone https://github.com/iamasadabbas/task-server.git
+cd task-server
+npm install
+cp .env.example .env      # then set JWT_SECRET to a long random string
+npm run dev               # http://localhost:5000
 ```
 
-## Production
+Sign-up only creates normal users, so create the first admin from the command line:
 
-For production deployment:
+```bash
+ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='a long password' npm run create-admin
+```
 
-1. Set `NODE_ENV=production`
-2. Use a strong `JWT_SECRET`
-3. Configure MongoDB connection string for production
-4. Set appropriate `CORS_ORIGIN`
-5. Use a process manager like PM2
+## Tests
 
-## License
+```bash
+npm test
+```
 
-ISC
+The tests run against a real MongoDB database called `task-server-test` on `localhost:27017`, and they delete its contents. Set `MONGODB_TEST_URI` to use another one.
 
+## Configuration
+
+| Variable | Purpose |
+|---|---|
+| `MONGODB_URI` | MongoDB connection string (required) |
+| `JWT_SECRET` | Signs login tokens (required) |
+| `JWT_EXPIRE` | How long a login lasts, for example `7d` |
+| `CORS_ORIGIN` | Address of the frontend, default `http://localhost:3000` |
+| `PORT` | Default `5000` |
+
+## API
+
+Every route except sign-up and login needs an `Authorization: Bearer <token>` header.
+
+| Area | Routes |
+|---|---|
+| Auth | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me` |
+| Users | `GET /api/users`, `GET` `PUT` `DELETE /api/users/:id`, `GET` `PUT /api/users/profile` |
+| Projects | `GET` `POST /api/projects`, `GET` `PUT` `DELETE /api/projects/:id`, `GET /api/projects/:id/tasks` |
+| Tasks | `GET` `POST /api/tasks`, `GET` `PUT` `DELETE /api/tasks/:id`, `PATCH /api/tasks/:id/assign`, `PATCH /api/tasks/:id/status` |
+| Tickets | `GET` `POST /api/tickets`, `GET /api/tickets/:id`, `PATCH /api/tickets/:id/verify`, `PATCH /api/tickets/:id/reject`, `GET /api/tickets/user/:userId`, `GET /api/tickets/task/:taskId` |
+| Analytics | `GET /api/analytics/overview`, `/projects/:id`, `/users/:id`, `/moderator/:id`, `/tickets` |
+
+## Known limits
+
+- A login token stays valid until it expires. There is no logout on the server side.
+- Moderators can verify tickets from any project, not only their own.

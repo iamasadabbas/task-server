@@ -7,7 +7,7 @@ const {
   getProfile,
   updateProfile,
 } = require('../controllers/userController');
-const { protect, isAdmin } = require('../middleware/auth');
+const { protect, isAdmin, isModeratorOrAdmin } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -17,7 +17,7 @@ router.use(protect);
 router.get('/profile', getProfile);
 router.put('/profile', updateProfile);
 
-router.get('/', isAdmin, getUsers);
+router.get('/', isModeratorOrAdmin, getUsers);
 router.get('/:id', getUser);
 router.put('/:id', updateUser);
 router.delete('/:id', isAdmin, deleteUser);

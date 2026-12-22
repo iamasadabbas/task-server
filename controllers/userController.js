@@ -1,13 +1,18 @@
 const User = require('../models/User');
+const pick = require('../utils/pick');
 
 /**
- * @desc    Get all users
+ * @desc    Get users. Admins see every account; moderators only see the
+ *          name and email of normal users, which they need to assign tasks.
  * @route   GET /api/users
- * @access  Private/Admin
+ * @access  Private/Moderator/Admin
  */
 exports.getUsers = async (req, res, next) => {
   try {
-    const users = await User.find().select('-password').sort({ createdAt: -1 });
+    const isAdmin = req.user.role === 'admin';
+    const users = await User.find(isAdmin ? {} : { role: 'user' })
+      .select(isAdmin ? '-password' : 'name email')
+      .sort({ createdAt: -1 });
 
     res.status(200).json({
       success: true,
@@ -22,10 +27,17 @@ exports.getUsers = async (req, res, next) => {
 /**
  * @desc    Get single user by ID
  * @route   GET /api/users/:id
- * @access  Private
+ * @access  Private/Admin or Self
  */
 exports.getUser = async (req, res, next) => {
   try {
+    if (req.user.role !== 'admin' && req.user.id !== req.params.id) {
+      return res.status(403).json({
+        success: false,
+        error: 'Not authorized to view this user',
+      });
+    }
+
     const user = await User.findById(req.params.id).select('-password');
 
     if (!user) {
@@ -68,8 +80,12 @@ exports.updateUser = async (req, res, next) => {
       });
     }
 
-    // Update user
-    user = await User.findByIdAndUpdate(req.params.id, req.body, {
+    // Only copy fields the caller may change. Passing req.body straight through
+    // would let a user set their own role, or store an unhashed password.
+    const allowedFields =
+      req.user.role === 'admin' ? ['name', 'email', 'role'] : ['name', 'email'];
+
+    user = await User.findByIdAndUpdate(req.params.id, pick(req.body, allowedFields), {
       new: true,
       runValidators: true,
     }).select('-password');
@@ -135,15 +151,7 @@ exports.getProfile = async (req, res, next) => {
  */
 exports.updateProfile = async (req, res, next) => {
   try {
-    const fieldsToUpdate = {
-      name: req.body.name,
-      email: req.body.email,
-    };
-
-    // Don't allow password update through this endpoint
-    if (req.body.password) {
-      delete req.body.password;
-    }
+    const fieldsToUpdate = pick(req.body, ['name', 'email']);
 
     const user = await User.findByIdAndUpdate(req.user.id, fieldsToUpdate, {
       new: true,

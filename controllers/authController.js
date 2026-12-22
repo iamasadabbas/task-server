@@ -8,7 +8,7 @@ const generateToken = require('../utils/generateToken');
  */
 exports.register = async (req, res, next) => {
   try {
-    const { name, email, password, role } = req.body;
+    const { name, email, password } = req.body;
 
     // Check if user exists
     const userExists = await User.findOne({ email });
@@ -20,12 +20,13 @@ exports.register = async (req, res, next) => {
       });
     }
 
-    // Create user
+    // Public sign-up always creates a normal user. Only an admin can change a
+    // role afterwards, so any `role` in the request body is ignored.
     const user = await User.create({
       name,
       email,
       password,
-      role: role || 'user', // Default to 'user' if not specified
+      role: 'user',
     });
 
     // Generate token
